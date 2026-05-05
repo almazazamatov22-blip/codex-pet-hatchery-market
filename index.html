@@ -11,39 +11,46 @@
     <header class="topbar">
       <div class="brand">PET ARENA</div>
       <nav class="top-nav">
-        <button type="button" class="tab-btn active" data-tab="guide">Home</button>
-        <button type="button" class="tab-btn" data-tab="hatchery">Hatchery</button>
-        <button type="button" class="tab-btn" data-tab="atlas">Pets</button>
-        <button type="button" class="tab-btn" data-tab="animations">Animations</button>
-        <button type="button" class="tab-btn" data-tab="market">Market</button>
+        <button type="button" class="tab-btn active" data-tab="guide">Главная</button>
+        <button type="button" class="tab-btn" data-tab="hatchery">Инкубатор</button>
+        <button type="button" class="tab-btn" data-tab="atlas">Питомцы</button>
+        <button type="button" class="tab-btn" data-tab="animations">Анимации</button>
+        <button type="button" class="tab-btn" data-tab="market">Маркет</button>
       </nav>
-      <button type="button" class="search-btn" aria-label="Search">⌕</button>
+      <div class="top-actions">
+        <select id="lang-select" class="lang-select" aria-label="Language">
+          <option value="ru">Русский</option>
+          <option value="en">English</option>
+          <option value="es">Español</option>
+          <option value="zh">中文</option>
+        </select>
+      </div>
     </header>
 
     <section class="hero">
       <div class="hero-overlay"></div>
       <div class="hero-content">
-        <p class="hero-tag">Rovio Inspired Pet Experience</p>
-        <h1>Hatch, Move, and Trade Your Pets</h1>
-        <p class="hero-subtitle">
-          One starter egg. Full Petdex collection. Live browser pet with drag-and-drop behavior.
+        <p class="hero-tag" id="hero-tag">Питомцы в стиле Rovio</p>
+        <h1 id="hero-title">Вылупляй, двигай и торгуй питомцами</h1>
+        <p class="hero-subtitle" id="hero-subtitle">
+          Одно стартовое яйцо. Полная база Petdex. Живой питомец в браузере с перетаскиванием.
         </p>
         <div class="hero-actions">
-          <button type="button" class="primary-btn" id="hatch-btn">Hatch Starter Egg</button>
-          <button type="button" class="secondary-btn" id="goto-market-btn">Open Marketplace</button>
+          <button type="button" class="primary-btn" id="hatch-btn">Вылупить стартовое яйцо</button>
+          <button type="button" class="secondary-btn" id="goto-market-btn">Открыть маркет</button>
         </div>
       </div>
       <div class="hero-stats">
         <div class="stat-card">
-          <span>Coins</span>
+          <span id="stat-coins-label">Монеты</span>
           <strong id="coins-value">0</strong>
         </div>
         <div class="stat-card">
-          <span>Owned Pets</span>
+          <span id="stat-pets-label">Мои питомцы</span>
           <strong id="pets-value">0</strong>
         </div>
         <div class="stat-card">
-          <span>Petdex Total</span>
+          <span id="stat-total-label">Всего в Petdex</span>
           <strong id="manifest-total">0</strong>
         </div>
       </div>
@@ -51,44 +58,44 @@
 
     <main class="content-wrap">
       <section class="panel active" id="panel-guide">
-        <h2>Main Menu</h2>
+        <h2 id="guide-title">Главное меню</h2>
         <div class="guide-grid">
           <article class="card">
-            <h3>Start</h3>
-            <p>First visit gives one egg. Hatching creates your first unique pet with serial #1.</p>
+            <h3 id="guide-card-start-title">Старт</h3>
+            <p id="guide-card-start-text">При первом входе выдаётся одно яйцо. После вылупления ты получаешь питомца с номером #1.</p>
           </article>
           <article class="card">
-            <h3>Live Pet</h3>
-            <p>The active pet walks around browser bounds, changes animation states, and can be dragged.</p>
+            <h3 id="guide-card-live-title">Живой питомец</h3>
+            <p id="guide-card-live-text">Активный питомец ходит по экрану, реагирует на границы, меняет анимации и перетаскивается мышью.</p>
           </article>
           <article class="card">
-            <h3>Petdex Atlas</h3>
-            <p>Browse all pets from Petdex manifest, search by name or slug, and purchase instantly.</p>
+            <h3 id="guide-card-atlas-title">База Petdex</h3>
+            <p id="guide-card-atlas-text">Просматривай всех питомцев, ищи по имени и slug, покупай прямо из каталога.</p>
           </article>
           <article class="card">
-            <h3>Market</h3>
-            <p>Buy market offers and sell your own pets for coins. Collection and coins persist in localStorage.</p>
+            <h3 id="guide-card-market-title">Маркет</h3>
+            <p id="guide-card-market-text">Покупай и продавай питомцев за монеты. Прогресс сохраняется в localStorage.</p>
           </article>
         </div>
-        <h3 class="section-title">Animation States</h3>
+        <h3 class="section-title" id="guide-animation-title">Состояния анимации</h3>
         <div id="animation-chip-list" class="chips"></div>
       </section>
 
       <section class="panel" id="panel-hatchery">
-        <h2>Hatchery and Collection</h2>
+        <h2 id="hatchery-title">Инкубатор и коллекция</h2>
         <div class="hatch-actions">
-          <button type="button" class="primary-btn" id="hatch-btn-panel">Hatch Starter Egg</button>
-          <p id="active-pet-label">Active pet: -</p>
+          <button type="button" class="primary-btn" id="hatch-btn-panel">Вылупить стартовое яйцо</button>
+          <p id="active-pet-label">Активный питомец: -</p>
         </div>
         <div id="collection-grid" class="card-grid"></div>
       </section>
 
       <section class="panel" id="panel-atlas">
-        <h2>Petdex Catalog</h2>
+        <h2 id="atlas-title">Каталог Petdex</h2>
         <div class="atlas-controls">
-          <input id="atlas-search" type="search" placeholder="Search by name or slug">
+          <input id="atlas-search" type="search" placeholder="Поиск по имени или slug">
           <select id="atlas-kind">
-            <option value="all">All kinds</option>
+            <option value="all">Все типы</option>
             <option value="character">Character</option>
             <option value="creature">Creature</option>
             <option value="object">Object</option>
@@ -96,14 +103,14 @@
           <span id="atlas-count">0</span>
         </div>
         <div id="atlas-grid" class="card-grid"></div>
-        <button type="button" id="atlas-load-more" class="secondary-btn">Load More</button>
+        <button type="button" id="atlas-load-more" class="secondary-btn">Показать ещё</button>
       </section>
 
       <section class="panel" id="panel-animations">
-        <h2>Animation Viewer</h2>
+        <h2 id="animations-title">Просмотр анимаций</h2>
         <div class="anim-focus">
           <div class="card">
-            <h3 id="anim-pet-title">Select a pet</h3>
+            <h3 id="anim-pet-title">Выбери питомца</h3>
             <p id="anim-pet-meta">-</p>
             <div id="state-buttons" class="state-buttons"></div>
           </div>
@@ -116,14 +123,14 @@
       </section>
 
       <section class="panel" id="panel-market">
-        <h2>Marketplace</h2>
+        <h2 id="market-title">Торговая площадка</h2>
         <div class="market-grid">
           <section>
-            <h3>Buy Pets</h3>
+            <h3 id="market-buy-title">Покупка</h3>
             <div id="market-buy-list" class="card-grid"></div>
           </section>
           <section>
-            <h3>Sell Your Pets</h3>
+            <h3 id="market-sell-title">Продажа моих питомцев</h3>
             <div id="market-sell-list" class="card-grid"></div>
           </section>
         </div>
@@ -132,9 +139,9 @@
   </div>
 
   <div id="pet-stage">
-    <div id="pet-character" title="Drag pet">
+    <div id="pet-character" title="Перетащи питомца">
       <canvas id="pet-canvas" width="192" height="208"></canvas>
-      <div id="pet-bubble">Ready to hatch</div>
+      <div id="pet-bubble">Готов к вылуплению</div>
     </div>
   </div>
 

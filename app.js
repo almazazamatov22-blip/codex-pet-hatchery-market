@@ -1,24 +1,416 @@
 const STORAGE_KEY = "pet_arena_rovio_v4";
+const LANG_STORAGE_KEY = "pet_arena_lang_v1";
 const MANIFEST_PATH = "./data/pets-manifest.json";
 const GRID_COLS = 8;
 const GRID_ROWS = 9;
 const ATLAS_PAGE_SIZE = 36;
 const MARKET_SIZE = 8;
 const DEFAULT_FRAME_MS = 130;
+const SUPPORTED_LANGS = ["ru", "en", "es", "zh"];
 
 const ANIMATION_STATES = [
-  { id: "idle", label: "Idle", row: 0, frames: 6, frameMs: 180 },
-  { id: "run-right", label: "Run Right", row: 1, frames: 8, frameMs: 110 },
-  { id: "run-left", label: "Run Left", row: 2, frames: 8, frameMs: 110 },
-  { id: "waving", label: "Waving", row: 3, frames: 4, frameMs: 170 },
-  { id: "jumping", label: "Jumping", row: 4, frames: 5, frameMs: 130 },
-  { id: "failed", label: "Failed", row: 5, frames: 8, frameMs: 120 },
-  { id: "waiting", label: "Waiting", row: 6, frames: 6, frameMs: 150 },
-  { id: "running", label: "Running", row: 7, frames: 6, frameMs: 110 },
-  { id: "review", label: "Review", row: 8, frames: 6, frameMs: 160 }
+  { id: "idle", key: "idle", row: 0, frames: 6, frameMs: 180 },
+  { id: "run-right", key: "runRight", row: 1, frames: 8, frameMs: 110 },
+  { id: "run-left", key: "runLeft", row: 2, frames: 8, frameMs: 110 },
+  { id: "waving", key: "waving", row: 3, frames: 4, frameMs: 170 },
+  { id: "jumping", key: "jumping", row: 4, frames: 5, frameMs: 130 },
+  { id: "failed", key: "failed", row: 5, frames: 8, frameMs: 120 },
+  { id: "waiting", key: "waiting", row: 6, frames: 6, frameMs: 150 },
+  { id: "running", key: "running", row: 7, frames: 6, frameMs: 110 },
+  { id: "review", key: "review", row: 8, frames: 6, frameMs: 160 }
 ];
 
 const TAB_IDS = ["guide", "hatchery", "atlas", "animations", "market"];
+
+const I18N = {
+  ru: {
+    meta: { title: "Pet Arena - Питомцы" },
+    nav: { guide: "Главная", hatchery: "Инкубатор", atlas: "Питомцы", animations: "Анимации", market: "Маркет" },
+    hero: {
+      tag: "Питомцы в стиле Rovio",
+      title: "Вылупляй, двигай и торгуй питомцами",
+      subtitle: "Одно стартовое яйцо. Полная база Petdex. Живой питомец в браузере с перетаскиванием."
+    },
+    stats: { coins: "Монеты", pets: "Мои питомцы", total: "Всего в Petdex" },
+    guide: {
+      title: "Главное меню",
+      startTitle: "Старт",
+      startText: "При первом входе выдаётся одно яйцо. После вылупления ты получаешь питомца с номером #1.",
+      liveTitle: "Живой питомец",
+      liveText: "Активный питомец ходит по экрану, реагирует на границы, меняет анимации и перетаскивается мышью.",
+      atlasTitle: "База Petdex",
+      atlasText: "Просматривай всех питомцев, ищи по имени и slug, покупай прямо из каталога.",
+      marketTitle: "Маркет",
+      marketText: "Покупай и продавай питомцев за монеты. Прогресс сохраняется в localStorage.",
+      animationTitle: "Состояния анимации",
+      animationChip: "Ряд {row}: {label} ({frames})"
+    },
+    hatchery: {
+      title: "Инкубатор и коллекция",
+      activeLabel: "Активный питомец: {pet}",
+      noActive: "Активный питомец: -",
+      starterButton: "Вылупить стартовое яйцо",
+      starterUsedButton: "Стартовое яйцо уже использовано",
+      emptyTitle: "Коллекция пуста",
+      emptyText: "Используй стартовое яйцо, чтобы получить первого питомца."
+    },
+    atlas: {
+      title: "Каталог Petdex",
+      searchPlaceholder: "Поиск по имени или slug",
+      allKinds: "Все типы",
+      count: "Показано {shown} из {total}",
+      by: "автор: {name}"
+    },
+    animations: {
+      title: "Просмотр анимаций",
+      selectPet: "Выбери питомца",
+      noPetTitle: "Нет выбранного питомца",
+      noPetDesc: "Сначала вылупи или купи питомца.",
+      meta: "{slug} | {kind} | {rarity}",
+      mini: "{label} | ряд {row} | кадров: {frames}"
+    },
+    market: {
+      title: "Торговая площадка",
+      buyTitle: "Покупка",
+      sellTitle: "Продажа моих питомцев",
+      offerBadge: "предложение",
+      emptySellTitle: "Пока нечего продавать",
+      emptySellText: "Сначала вылупи или купи питомца."
+    },
+    buttons: {
+      openMarket: "Открыть маркет",
+      loadMore: "Показать ещё",
+      buy: "Купить",
+      sell: "Продать",
+      cannotSellLast: "Нельзя продать последнего активного",
+      active: "Активен",
+      setActive: "Сделать активным",
+      viewAnimations: "Открыть анимации"
+    },
+    common: {
+      active: "активный",
+      standby: "ожидание",
+      coinsSuffix: "монет",
+      noDataDash: "-"
+    },
+    kinds: { character: "персонаж", creature: "существо", object: "объект", unknown: "неизвестно" },
+    rarity: {
+      common: "обычный",
+      uncommon: "необычный",
+      rare: "редкий",
+      epic: "эпический",
+      legendary: "легендарный"
+    },
+    anim: {
+      idle: "Покой",
+      runRight: "Бег вправо",
+      runLeft: "Бег влево",
+      waving: "Взмах",
+      jumping: "Прыжок",
+      failed: "Сбой",
+      waiting: "Ожидание",
+      running: "Разгон",
+      review: "Осмотр"
+    },
+    messages: {
+      initFail: "Не удалось инициализировать данные питомцев.",
+      hatchFirst: "Сначала вылупи стартовое яйцо.",
+      petGrabbed: "Питомец пойман.",
+      petReleased: "Питомец отпущен.",
+      starterUsed: "Стартовое яйцо уже использовано.",
+      manifestMissing: "Каталог питомцев ещё не загружен.",
+      hatched: "Вылупился {pet}.",
+      notEnoughCoins: "Недостаточно монет.",
+      bought: "Куплен {pet}.",
+      sold: "Продан {pet}.",
+      cannotSellLast: "Нельзя продать последнего активного питомца.",
+      activated: "Активирован {pet}.",
+      bubbleReady: "Готов к вылуплению"
+    }
+  },
+  en: {
+    meta: { title: "Pet Arena - Pets" },
+    nav: { guide: "Home", hatchery: "Hatchery", atlas: "Pets", animations: "Animations", market: "Market" },
+    hero: {
+      tag: "Rovio Inspired Pet Experience",
+      title: "Hatch, Move, and Trade Your Pets",
+      subtitle: "One starter egg. Full Petdex collection. Live browser pet with drag-and-drop behavior."
+    },
+    stats: { coins: "Coins", pets: "Owned Pets", total: "Petdex Total" },
+    guide: {
+      title: "Main Menu",
+      startTitle: "Start",
+      startText: "First visit gives one egg. Hatching creates your first unique pet with serial #1.",
+      liveTitle: "Live Pet",
+      liveText: "The active pet walks around browser bounds, changes animation states, and can be dragged.",
+      atlasTitle: "Petdex Atlas",
+      atlasText: "Browse all pets, search by name or slug, and buy directly from the catalog.",
+      marketTitle: "Market",
+      marketText: "Buy and sell pets for coins. Progress persists in localStorage.",
+      animationTitle: "Animation States",
+      animationChip: "Row {row}: {label} ({frames})"
+    },
+    hatchery: {
+      title: "Hatchery and Collection",
+      activeLabel: "Active pet: {pet}",
+      noActive: "Active pet: -",
+      starterButton: "Hatch Starter Egg",
+      starterUsedButton: "Starter Egg Already Used",
+      emptyTitle: "No Pets Yet",
+      emptyText: "Use your starter egg to get your first pet."
+    },
+    atlas: {
+      title: "Petdex Catalog",
+      searchPlaceholder: "Search by name or slug",
+      allKinds: "All kinds",
+      count: "Showing {shown} of {total}",
+      by: "by {name}"
+    },
+    animations: {
+      title: "Animation Viewer",
+      selectPet: "Select a pet",
+      noPetTitle: "No pet selected",
+      noPetDesc: "Hatch or buy a pet first.",
+      meta: "{slug} | {kind} | {rarity}",
+      mini: "{label} | row {row} | frames: {frames}"
+    },
+    market: {
+      title: "Marketplace",
+      buyTitle: "Buy Pets",
+      sellTitle: "Sell Your Pets",
+      offerBadge: "offer",
+      emptySellTitle: "No pets to sell",
+      emptySellText: "Hatch or buy pets first."
+    },
+    buttons: {
+      openMarket: "Open Market",
+      loadMore: "Load More",
+      buy: "Buy",
+      sell: "Sell",
+      cannotSellLast: "Cannot sell last active pet",
+      active: "Active",
+      setActive: "Set Active",
+      viewAnimations: "View Animations"
+    },
+    common: { active: "active", standby: "standby", coinsSuffix: "coins", noDataDash: "-" },
+    kinds: { character: "character", creature: "creature", object: "object", unknown: "unknown" },
+    rarity: { common: "common", uncommon: "uncommon", rare: "rare", epic: "epic", legendary: "legendary" },
+    anim: {
+      idle: "Idle",
+      runRight: "Run Right",
+      runLeft: "Run Left",
+      waving: "Waving",
+      jumping: "Jumping",
+      failed: "Failed",
+      waiting: "Waiting",
+      running: "Running",
+      review: "Review"
+    },
+    messages: {
+      initFail: "Failed to initialize pet data.",
+      hatchFirst: "Hatch the starter egg first.",
+      petGrabbed: "Pet grabbed.",
+      petReleased: "Pet released.",
+      starterUsed: "Starter egg already used.",
+      manifestMissing: "Pet manifest is not loaded yet.",
+      hatched: "Hatched {pet}.",
+      notEnoughCoins: "Not enough coins.",
+      bought: "Bought {pet}.",
+      sold: "Sold {pet}.",
+      cannotSellLast: "Cannot sell the last active pet.",
+      activated: "Activated {pet}.",
+      bubbleReady: "Ready to hatch"
+    }
+  },
+  es: {
+    meta: { title: "Pet Arena - Mascotas" },
+    nav: { guide: "Inicio", hatchery: "Incubadora", atlas: "Mascotas", animations: "Animaciones", market: "Mercado" },
+    hero: {
+      tag: "Experiencia de mascotas estilo Rovio",
+      title: "Incuba, mueve y comercia tus mascotas",
+      subtitle: "Un huevo inicial. Toda la colección Petdex. Mascota viva en el navegador con arrastrar y soltar."
+    },
+    stats: { coins: "Monedas", pets: "Mascotas", total: "Total Petdex" },
+    guide: {
+      title: "Menú principal",
+      startTitle: "Inicio",
+      startText: "En la primera visita recibes un huevo. Al incubarlo obtienes tu primera mascota con serie #1.",
+      liveTitle: "Mascota viva",
+      liveText: "La mascota activa se mueve por la pantalla, cambia animaciones y se puede arrastrar.",
+      atlasTitle: "Atlas Petdex",
+      atlasText: "Explora todas las mascotas, busca por nombre o slug y compra desde el catálogo.",
+      marketTitle: "Mercado",
+      marketText: "Compra y vende mascotas por monedas. El progreso se guarda en localStorage.",
+      animationTitle: "Estados de animación",
+      animationChip: "Fila {row}: {label} ({frames})"
+    },
+    hatchery: {
+      title: "Incubadora y colección",
+      activeLabel: "Mascota activa: {pet}",
+      noActive: "Mascota activa: -",
+      starterButton: "Incubar huevo inicial",
+      starterUsedButton: "Huevo inicial ya usado",
+      emptyTitle: "Sin mascotas",
+      emptyText: "Usa el huevo inicial para conseguir tu primera mascota."
+    },
+    atlas: {
+      title: "Catálogo Petdex",
+      searchPlaceholder: "Buscar por nombre o slug",
+      allKinds: "Todos los tipos",
+      count: "Mostrando {shown} de {total}",
+      by: "por {name}"
+    },
+    animations: {
+      title: "Visor de animaciones",
+      selectPet: "Selecciona una mascota",
+      noPetTitle: "No hay mascota seleccionada",
+      noPetDesc: "Primero incuba o compra una mascota.",
+      meta: "{slug} | {kind} | {rarity}",
+      mini: "{label} | fila {row} | cuadros: {frames}"
+    },
+    market: {
+      title: "Mercado",
+      buyTitle: "Comprar",
+      sellTitle: "Vender tus mascotas",
+      offerBadge: "oferta",
+      emptySellTitle: "No hay mascotas para vender",
+      emptySellText: "Primero incuba o compra mascotas."
+    },
+    buttons: {
+      openMarket: "Abrir mercado",
+      loadMore: "Cargar más",
+      buy: "Comprar",
+      sell: "Vender",
+      cannotSellLast: "No se puede vender la última activa",
+      active: "Activa",
+      setActive: "Activar",
+      viewAnimations: "Ver animaciones"
+    },
+    common: { active: "activa", standby: "espera", coinsSuffix: "monedas", noDataDash: "-" },
+    kinds: { character: "personaje", creature: "criatura", object: "objeto", unknown: "desconocido" },
+    rarity: { common: "común", uncommon: "poco común", rare: "rara", epic: "épica", legendary: "legendaria" },
+    anim: {
+      idle: "Reposo",
+      runRight: "Correr derecha",
+      runLeft: "Correr izquierda",
+      waving: "Saludo",
+      jumping: "Salto",
+      failed: "Fallo",
+      waiting: "Espera",
+      running: "Carrera",
+      review: "Revisión"
+    },
+    messages: {
+      initFail: "No se pudieron inicializar los datos de mascotas.",
+      hatchFirst: "Primero incuba el huevo inicial.",
+      petGrabbed: "Mascota agarrada.",
+      petReleased: "Mascota soltada.",
+      starterUsed: "El huevo inicial ya fue usado.",
+      manifestMissing: "El catálogo de mascotas aún no está cargado.",
+      hatched: "Ha nacido {pet}.",
+      notEnoughCoins: "No hay suficientes monedas.",
+      bought: "Comprada {pet}.",
+      sold: "Vendida {pet}.",
+      cannotSellLast: "No se puede vender la última mascota activa.",
+      activated: "Activada {pet}.",
+      bubbleReady: "Lista para incubar"
+    }
+  },
+  zh: {
+    meta: { title: "Pet Arena - 宠物" },
+    nav: { guide: "主页", hatchery: "孵化器", atlas: "宠物", animations: "动画", market: "市场" },
+    hero: {
+      tag: "Rovio 风格宠物体验",
+      title: "孵化、移动并交易你的宠物",
+      subtitle: "一个初始蛋。完整 Petdex 集合。可拖拽的浏览器实时宠物。"
+    },
+    stats: { coins: "金币", pets: "我的宠物", total: "Petdex 总数" },
+    guide: {
+      title: "主菜单",
+      startTitle: "开始",
+      startText: "首次进入会获得一个蛋。孵化后得到第一只带编号 #1 的宠物。",
+      liveTitle: "实时宠物",
+      liveText: "当前宠物会在屏幕移动、切换动画并可鼠标拖拽。",
+      atlasTitle: "Petdex 图鉴",
+      atlasText: "浏览全部宠物，按名称或 slug 搜索，并可直接购买。",
+      marketTitle: "市场",
+      marketText: "用金币买卖宠物。进度保存在 localStorage。",
+      animationTitle: "动画状态",
+      animationChip: "第 {row} 行: {label} ({frames})"
+    },
+    hatchery: {
+      title: "孵化器与收藏",
+      activeLabel: "当前宠物: {pet}",
+      noActive: "当前宠物: -",
+      starterButton: "孵化初始蛋",
+      starterUsedButton: "初始蛋已使用",
+      emptyTitle: "还没有宠物",
+      emptyText: "使用初始蛋获得第一只宠物。"
+    },
+    atlas: {
+      title: "Petdex 目录",
+      searchPlaceholder: "按名称或 slug 搜索",
+      allKinds: "全部类型",
+      count: "显示 {shown}/{total}",
+      by: "作者: {name}"
+    },
+    animations: {
+      title: "动画查看器",
+      selectPet: "选择一只宠物",
+      noPetTitle: "未选择宠物",
+      noPetDesc: "请先孵化或购买宠物。",
+      meta: "{slug} | {kind} | {rarity}",
+      mini: "{label} | 行 {row} | 帧: {frames}"
+    },
+    market: {
+      title: "交易市场",
+      buyTitle: "购买",
+      sellTitle: "出售我的宠物",
+      offerBadge: "报价",
+      emptySellTitle: "暂无可出售宠物",
+      emptySellText: "请先孵化或购买宠物。"
+    },
+    buttons: {
+      openMarket: "打开市场",
+      loadMore: "加载更多",
+      buy: "购买",
+      sell: "出售",
+      cannotSellLast: "不能卖掉最后一只当前宠物",
+      active: "已激活",
+      setActive: "设为当前",
+      viewAnimations: "查看动画"
+    },
+    common: { active: "当前", standby: "待命", coinsSuffix: "金币", noDataDash: "-" },
+    kinds: { character: "角色", creature: "生物", object: "物体", unknown: "未知" },
+    rarity: { common: "普通", uncommon: "不常见", rare: "稀有", epic: "史诗", legendary: "传说" },
+    anim: {
+      idle: "待机",
+      runRight: "向右跑",
+      runLeft: "向左跑",
+      waving: "挥手",
+      jumping: "跳跃",
+      failed: "失败",
+      waiting: "等待",
+      running: "奔跑",
+      review: "查看"
+    },
+    messages: {
+      initFail: "初始化宠物数据失败。",
+      hatchFirst: "请先孵化初始蛋。",
+      petGrabbed: "已抓住宠物。",
+      petReleased: "已松开宠物。",
+      starterUsed: "初始蛋已使用。",
+      manifestMissing: "宠物目录尚未加载完成。",
+      hatched: "已孵化 {pet}。",
+      notEnoughCoins: "金币不足。",
+      bought: "已购买 {pet}。",
+      sold: "已出售 {pet}。",
+      cannotSellLast: "不能出售最后一只当前宠物。",
+      activated: "已激活 {pet}。",
+      bubbleReady: "准备孵化"
+    }
+  }
+};
 
 const ui = {
   tabs: document.querySelectorAll(".tab-btn"),
@@ -26,6 +418,29 @@ const ui = {
     acc[tab] = document.getElementById(`panel-${tab}`);
     return acc;
   }, {}),
+  langSelect: document.getElementById("lang-select"),
+  heroTag: document.getElementById("hero-tag"),
+  heroTitle: document.getElementById("hero-title"),
+  heroSubtitle: document.getElementById("hero-subtitle"),
+  statCoinsLabel: document.getElementById("stat-coins-label"),
+  statPetsLabel: document.getElementById("stat-pets-label"),
+  statTotalLabel: document.getElementById("stat-total-label"),
+  guideTitle: document.getElementById("guide-title"),
+  guideCardStartTitle: document.getElementById("guide-card-start-title"),
+  guideCardStartText: document.getElementById("guide-card-start-text"),
+  guideCardLiveTitle: document.getElementById("guide-card-live-title"),
+  guideCardLiveText: document.getElementById("guide-card-live-text"),
+  guideCardAtlasTitle: document.getElementById("guide-card-atlas-title"),
+  guideCardAtlasText: document.getElementById("guide-card-atlas-text"),
+  guideCardMarketTitle: document.getElementById("guide-card-market-title"),
+  guideCardMarketText: document.getElementById("guide-card-market-text"),
+  guideAnimationTitle: document.getElementById("guide-animation-title"),
+  hatcheryTitle: document.getElementById("hatchery-title"),
+  atlasTitle: document.getElementById("atlas-title"),
+  animationsTitle: document.getElementById("animations-title"),
+  marketTitle: document.getElementById("market-title"),
+  marketBuyTitle: document.getElementById("market-buy-title"),
+  marketSellTitle: document.getElementById("market-sell-title"),
   hatchBtn: document.getElementById("hatch-btn"),
   hatchBtnPanel: document.getElementById("hatch-btn-panel"),
   gotoMarketBtn: document.getElementById("goto-market-btn"),
@@ -64,6 +479,7 @@ let atlasVisible = ATLAS_PAGE_SIZE;
 let selectedAnimPetId = null;
 let selectedAnimStateId = "idle";
 let bubbleTimer = null;
+let currentLang = loadLanguage();
 
 const petRuntime = {
   x: 190,
@@ -80,21 +496,115 @@ const previewPlayer = new SpritePlayer(ui.animPreviewCanvas, 192, 208);
 
 init().catch((error) => {
   console.error(error);
-  say("Failed to initialize pet data.");
+  say(t("messages.initFail"));
 });
 
 async function init() {
   bindTabs();
   bindCoreActions();
-  renderAnimationChips();
   bindPetDrag();
   bindWindowReactions();
+  applyStaticTranslations();
 
   await loadManifest();
   normalizeStateAfterManifest();
   renderAll();
   resetPetPosition();
   runRoamingLoop();
+}
+
+function loadLanguage() {
+  const saved = localStorage.getItem(LANG_STORAGE_KEY);
+  if (SUPPORTED_LANGS.includes(saved)) return saved;
+  return "ru";
+}
+
+function setLanguage(lang) {
+  if (!SUPPORTED_LANGS.includes(lang)) return;
+  currentLang = lang;
+  localStorage.setItem(LANG_STORAGE_KEY, currentLang);
+  applyStaticTranslations();
+  renderAll();
+}
+
+function applyStaticTranslations() {
+  document.documentElement.lang = currentLang === "zh" ? "zh" : currentLang;
+  document.title = t("meta.title");
+  ui.langSelect.value = currentLang;
+
+  const navMap = {
+    guide: "nav.guide",
+    hatchery: "nav.hatchery",
+    atlas: "nav.atlas",
+    animations: "nav.animations",
+    market: "nav.market"
+  };
+  ui.tabs.forEach((btn) => {
+    btn.textContent = t(navMap[btn.dataset.tab]);
+  });
+
+  ui.heroTag.textContent = t("hero.tag");
+  ui.heroTitle.textContent = t("hero.title");
+  ui.heroSubtitle.textContent = t("hero.subtitle");
+  ui.gotoMarketBtn.textContent = t("buttons.openMarket");
+
+  ui.statCoinsLabel.textContent = t("stats.coins");
+  ui.statPetsLabel.textContent = t("stats.pets");
+  ui.statTotalLabel.textContent = t("stats.total");
+
+  ui.guideTitle.textContent = t("guide.title");
+  ui.guideCardStartTitle.textContent = t("guide.startTitle");
+  ui.guideCardStartText.textContent = t("guide.startText");
+  ui.guideCardLiveTitle.textContent = t("guide.liveTitle");
+  ui.guideCardLiveText.textContent = t("guide.liveText");
+  ui.guideCardAtlasTitle.textContent = t("guide.atlasTitle");
+  ui.guideCardAtlasText.textContent = t("guide.atlasText");
+  ui.guideCardMarketTitle.textContent = t("guide.marketTitle");
+  ui.guideCardMarketText.textContent = t("guide.marketText");
+  ui.guideAnimationTitle.textContent = t("guide.animationTitle");
+
+  ui.hatcheryTitle.textContent = t("hatchery.title");
+  ui.atlasTitle.textContent = t("atlas.title");
+  ui.animationsTitle.textContent = t("animations.title");
+  ui.marketTitle.textContent = t("market.title");
+  ui.marketBuyTitle.textContent = t("market.buyTitle");
+  ui.marketSellTitle.textContent = t("market.sellTitle");
+
+  ui.atlasSearch.placeholder = t("atlas.searchPlaceholder");
+  ui.atlasLoadMore.textContent = t("buttons.loadMore");
+  ui.petBubble.textContent = t("messages.bubbleReady");
+
+  const allOpt = ui.atlasKind.querySelector('option[value="all"]');
+  const charOpt = ui.atlasKind.querySelector('option[value="character"]');
+  const creatureOpt = ui.atlasKind.querySelector('option[value="creature"]');
+  const objectOpt = ui.atlasKind.querySelector('option[value="object"]');
+  if (allOpt) allOpt.textContent = t("atlas.allKinds");
+  if (charOpt) charOpt.textContent = localizedKind("character");
+  if (creatureOpt) creatureOpt.textContent = localizedKind("creature");
+  if (objectOpt) objectOpt.textContent = localizedKind("object");
+}
+
+function t(path, vars = {}) {
+  const langPack = I18N[currentLang] || I18N.ru;
+  const fallbackPack = I18N.en;
+  const raw = resolvePath(langPack, path) ?? resolvePath(fallbackPack, path) ?? path;
+  return String(raw).replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? `{${k}}`));
+}
+
+function resolvePath(obj, path) {
+  return path.split(".").reduce((acc, key) => (acc && key in acc ? acc[key] : undefined), obj);
+}
+
+function animLabel(stateObj) {
+  return t(`anim.${stateObj.key}`);
+}
+
+function localizedKind(kind) {
+  return t(`kinds.${kind || "unknown"}`);
+}
+
+function localizedRarity(rarity) {
+  return t(`rarity.${rarity || "common"}`);
 }
 
 function loadState() {
@@ -216,6 +726,10 @@ function setActiveTab(tabId) {
 }
 
 function bindCoreActions() {
+  ui.langSelect.addEventListener("change", () => {
+    setLanguage(ui.langSelect.value);
+  });
+
   if (ui.hatchBtn) ui.hatchBtn.addEventListener("click", hatchStarterPet);
   if (ui.hatchBtnPanel) ui.hatchBtnPanel.addEventListener("click", hatchStarterPet);
   if (ui.gotoMarketBtn) {
@@ -243,7 +757,7 @@ function bindCoreActions() {
 function bindPetDrag() {
   ui.petCharacter.addEventListener("pointerdown", (event) => {
     if (!activePet()) {
-      say("Hatch the starter egg first.");
+      say(t("messages.hatchFirst"));
       return;
     }
     petRuntime.dragging = true;
@@ -252,7 +766,7 @@ function bindPetDrag() {
     ui.petCharacter.classList.add("dragging");
     ui.petCharacter.setPointerCapture(event.pointerId);
     roamingPlayer.setAnimation("jumping");
-    say("Pet grabbed.");
+    say(t("messages.petGrabbed"));
   });
 
   ui.petCharacter.addEventListener("pointermove", (event) => {
@@ -269,7 +783,7 @@ function bindPetDrag() {
     roamingPlayer.setAnimation("idle");
     petRuntime.targetX = Math.random() * maxPetX();
     petRuntime.targetY = Math.random() * maxPetY();
-    say("Pet released.");
+    say(t("messages.petReleased"));
   };
 
   ui.petCharacter.addEventListener("pointerup", stopDrag);
@@ -289,11 +803,13 @@ function bindWindowReactions() {
 function renderAll() {
   renderStats();
   renderHatchButtons();
+  renderAnimationChips();
   renderCollection();
   renderAtlas();
   renderAnimationPanel();
   renderMarket();
   applyRoamingSprite();
+  syncPetVisibility();
 }
 
 function renderStats() {
@@ -303,13 +819,13 @@ function renderStats() {
 
   const pet = activePet();
   ui.activePetLabel.textContent = pet
-    ? `Active pet: ${pet.displayName} ${pet.serial}`
-    : "Active pet: -";
+    ? t("hatchery.activeLabel", { pet: `${pet.displayName} ${pet.serial}` })
+    : t("hatchery.noActive");
 }
 
 function renderHatchButtons() {
   const disabled = state.starterClaimed;
-  const text = disabled ? "Starter Egg Already Used" : "Hatch Starter Egg";
+  const text = disabled ? t("hatchery.starterUsedButton") : t("hatchery.starterButton");
   if (ui.hatchBtn) {
     ui.hatchBtn.disabled = disabled;
     ui.hatchBtn.textContent = text;
@@ -321,18 +837,18 @@ function renderHatchButtons() {
 }
 
 function renderAnimationChips() {
-  ui.animationChipList.innerHTML = ANIMATION_STATES.map(
-    (item) => `<span class="chip">Row ${item.row}: ${item.label} (${item.frames})</span>`
+  ui.animationChipList.innerHTML = ANIMATION_STATES.map((item) =>
+    `<span class="chip">${t("guide.animationChip", { row: item.row, label: animLabel(item), frames: item.frames })}</span>`
   ).join("");
 }
 
 function hatchStarterPet() {
   if (state.starterClaimed) {
-    say("Starter egg already used.");
+    say(t("messages.starterUsed"));
     return;
   }
   if (manifest.length === 0) {
-    say("Manifest is not loaded yet.");
+    say(t("messages.manifestMissing"));
     return;
   }
 
@@ -344,7 +860,7 @@ function hatchStarterPet() {
   selectedAnimPetId = newborn.id;
   saveState();
   renderAll();
-  say(`Hatched ${newborn.displayName} ${newborn.serial}`);
+  say(t("messages.hatched", { pet: `${newborn.displayName} ${newborn.serial}` }));
 }
 
 function createOwnedPet(entry) {
@@ -399,8 +915,8 @@ function renderCollection() {
   if (state.pets.length === 0) {
     ui.collectionGrid.innerHTML = `
       <article class="card">
-        <h3>No Pets Yet</h3>
-        <p>Use your starter egg to get your first pet.</p>
+        <h3>${escapeHtml(t("hatchery.emptyTitle"))}</h3>
+        <p>${escapeHtml(t("hatchery.emptyText"))}</p>
       </article>
     `;
     return;
@@ -420,16 +936,16 @@ function renderCollection() {
           </div>
         </div>
         <div class="pet-meta">
-          <span class="badge">${escapeHtml(pet.kind)}</span>
-          <span class="badge">${escapeHtml(pet.rarity)}</span>
-          <span class="badge">${isActive ? "active" : "standby"}</span>
+          <span class="badge">${escapeHtml(localizedKind(pet.kind))}</span>
+          <span class="badge">${escapeHtml(localizedRarity(pet.rarity))}</span>
+          <span class="badge">${isActive ? escapeHtml(t("common.active")) : escapeHtml(t("common.standby"))}</span>
         </div>
         <div class="collection-actions">
           <button type="button" class="select-btn" data-select-pet="${pet.id}" ${isActive ? "disabled" : ""}>
-            ${isActive ? "Active" : "Set Active"}
+            ${isActive ? escapeHtml(t("buttons.active")) : escapeHtml(t("buttons.setActive"))}
           </button>
           <button type="button" class="secondary-btn" data-preview-pet="${pet.id}">
-            View Animations
+            ${escapeHtml(t("buttons.viewAnimations"))}
           </button>
         </div>
       </article>
@@ -444,7 +960,7 @@ function renderCollection() {
       state.activePetId = id;
       saveState();
       renderAll();
-      say(`Active: ${pet.displayName} ${pet.serial}`);
+      say(t("messages.activated", { pet: `${pet.displayName} ${pet.serial}` }));
     });
   });
 
@@ -472,7 +988,7 @@ function renderAtlas() {
   });
 
   const visible = atlasFiltered.slice(0, atlasVisible);
-  ui.atlasCount.textContent = `Showing ${visible.length} of ${atlasFiltered.length}`;
+  ui.atlasCount.textContent = t("atlas.count", { shown: visible.length, total: atlasFiltered.length });
 
   ui.atlasGrid.innerHTML = visible.map((pet) => {
     const price = buyPriceForEntry(pet);
@@ -488,12 +1004,12 @@ function renderAtlas() {
           </div>
         </div>
         <div class="pet-meta">
-          <span class="badge">${escapeHtml(pet.kind)}</span>
-          <span class="badge">by ${escapeHtml(pet.submittedBy)}</span>
+          <span class="badge">${escapeHtml(localizedKind(pet.kind))}</span>
+          <span class="badge">${escapeHtml(t("atlas.by", { name: pet.submittedBy }))}</span>
         </div>
         <div class="atlas-card-actions">
-          <span class="price">${price} coins</span>
-          <button type="button" class="buy-btn" data-buy-slug="${escapeHtml(pet.slug)}">Buy</button>
+          <span class="price">${price} ${escapeHtml(t("common.coinsSuffix"))}</span>
+          <button type="button" class="buy-btn" data-buy-slug="${escapeHtml(pet.slug)}">${escapeHtml(t("buttons.buy"))}</button>
         </div>
       </article>
     `;
@@ -520,7 +1036,7 @@ function buyPetFromAtlas(slug) {
   if (!entry) return;
   const price = buyPriceForEntry(entry);
   if (state.coins < price) {
-    say("Not enough coins.");
+    say(t("messages.notEnoughCoins"));
     return;
   }
 
@@ -531,18 +1047,18 @@ function buyPetFromAtlas(slug) {
   selectedAnimPetId = pet.id;
   saveState();
   renderAll();
-  say(`Bought ${pet.displayName} ${pet.serial}`);
+  say(t("messages.bought", { pet: `${pet.displayName} ${pet.serial}` }));
 }
 
 function renderAnimationPanel() {
   const pet = petById(selectedAnimPetId) || activePet();
   if (!pet) {
-    ui.animPetTitle.textContent = "No pet selected";
-    ui.animPetMeta.textContent = "Hatch or buy a pet first.";
+    ui.animPetTitle.textContent = t("animations.noPetTitle");
+    ui.animPetMeta.textContent = t("animations.noPetDesc");
     ui.stateButtons.innerHTML = "";
     ui.animStateGrid.innerHTML = "";
     previewPlayer.clear();
-    ui.animStateLabel.textContent = "Idle";
+    ui.animStateLabel.textContent = animLabel(ANIMATION_STATES[0]);
     return;
   }
 
@@ -550,10 +1066,14 @@ function renderAnimationPanel() {
   const activeState = stateById(selectedAnimStateId) || ANIMATION_STATES[0];
 
   ui.animPetTitle.textContent = `${pet.displayName} ${pet.serial}`;
-  ui.animPetMeta.textContent = `${pet.slug} • ${pet.kind} • ${pet.rarity}`;
+  ui.animPetMeta.textContent = t("animations.meta", {
+    slug: pet.slug,
+    kind: localizedKind(pet.kind),
+    rarity: localizedRarity(pet.rarity)
+  });
 
-  ui.stateButtons.innerHTML = ANIMATION_STATES.map(
-    (item) => `<button type="button" data-state="${item.id}" class="${item.id === activeState.id ? "active" : ""}">${item.label}</button>`
+  ui.stateButtons.innerHTML = ANIMATION_STATES.map((item) =>
+    `<button type="button" data-state="${item.id}" class="${item.id === activeState.id ? "active" : ""}">${escapeHtml(animLabel(item))}</button>`
   ).join("");
 
   ui.stateButtons.querySelectorAll("button[data-state]").forEach((btn) => {
@@ -565,13 +1085,12 @@ function renderAnimationPanel() {
 
   previewPlayer.setSprite(pet.spritesheetUrl);
   previewPlayer.setAnimation(activeState.id);
-  ui.animStateLabel.textContent = activeState.label;
+  ui.animStateLabel.textContent = animLabel(activeState);
 
-  ui.animStateGrid.innerHTML = ANIMATION_STATES.map(
-    (item) => `
+  ui.animStateGrid.innerHTML = ANIMATION_STATES.map((item) => `
       <article class="anim-mini">
         <canvas width="192" height="208" data-mini-sprite="${escapeHtml(pet.spritesheetUrl)}" data-mini-state="${item.id}"></canvas>
-        <p>${item.label} • row ${item.row} • ${item.frames} frames</p>
+        <p>${escapeHtml(t("animations.mini", { label: animLabel(item), row: item.row, frames: item.frames }))}</p>
       </article>
     `
   ).join("");
@@ -597,12 +1116,12 @@ function renderMarket() {
           </div>
         </div>
         <div class="pet-meta">
-          <span class="badge">${escapeHtml(entry.kind)}</span>
-          <span class="badge">offer</span>
+          <span class="badge">${escapeHtml(localizedKind(entry.kind))}</span>
+          <span class="badge">${escapeHtml(t("market.offerBadge"))}</span>
         </div>
         <div class="market-actions">
-          <span class="price">${offer.price} coins</span>
-          <button type="button" class="buy-btn" data-market-buy="${escapeHtml(offer.offerId)}">Buy</button>
+          <span class="price">${offer.price} ${escapeHtml(t("common.coinsSuffix"))}</span>
+          <button type="button" class="buy-btn" data-market-buy="${escapeHtml(offer.offerId)}">${escapeHtml(t("buttons.buy"))}</button>
         </div>
       </article>
     `;
@@ -625,21 +1144,21 @@ function renderMarket() {
           </div>
         </div>
         <div class="pet-meta">
-          <span class="badge">${escapeHtml(pet.rarity)}</span>
-          <span class="badge">${escapeHtml(pet.kind)}</span>
+          <span class="badge">${escapeHtml(localizedRarity(pet.rarity))}</span>
+          <span class="badge">${escapeHtml(localizedKind(pet.kind))}</span>
         </div>
         <div class="market-actions">
-          <span class="price">${price} coins</span>
+          <span class="price">${price} ${escapeHtml(t("common.coinsSuffix"))}</span>
           <button type="button" class="sell-btn" data-market-sell="${pet.id}" ${mustKeep ? "disabled" : ""}>
-            ${mustKeep ? "Cannot sell last active pet" : "Sell"}
+            ${mustKeep ? escapeHtml(t("buttons.cannotSellLast")) : escapeHtml(t("buttons.sell"))}
           </button>
         </div>
       </article>
     `;
   }).join("") : `
     <article class="card">
-      <h3>No pets to sell</h3>
-      <p>Hatch or buy pets first.</p>
+      <h3>${escapeHtml(t("market.emptySellTitle"))}</h3>
+      <p>${escapeHtml(t("market.emptySellText"))}</p>
     </article>
   `;
 
@@ -680,7 +1199,7 @@ function buyFromMarketOffer(offerId) {
   if (!entry) return;
 
   if (state.coins < offer.price) {
-    say("Not enough coins.");
+    say(t("messages.notEnoughCoins"));
     return;
   }
 
@@ -691,7 +1210,7 @@ function buyFromMarketOffer(offerId) {
   refillMarketOffers();
   saveState();
   renderAll();
-  say(`Bought ${pet.displayName} ${pet.serial}`);
+  say(t("messages.bought", { pet: `${pet.displayName} ${pet.serial}` }));
 }
 
 function sellOwnedPet(petId) {
@@ -703,7 +1222,7 @@ function sellOwnedPet(petId) {
   if (!entry) return;
 
   if (state.pets.length === 1 && state.activePetId === pet.id) {
-    say("Cannot sell last active pet.");
+    say(t("messages.cannotSellLast"));
     return;
   }
 
@@ -720,7 +1239,7 @@ function sellOwnedPet(petId) {
 
   saveState();
   renderAll();
-  say(`Sold ${pet.displayName} ${pet.serial}`);
+  say(t("messages.sold", { pet: `${pet.displayName} ${pet.serial}` }));
 }
 
 function applyRoamingSprite() {
@@ -731,6 +1250,14 @@ function applyRoamingSprite() {
   }
   roamingPlayer.setSprite(pet.spritesheetUrl);
   roamingPlayer.setAnimation("idle");
+}
+
+function syncPetVisibility() {
+  const hasPet = Boolean(activePet());
+  ui.petCharacter.classList.toggle("hidden", !hasPet);
+  if (!hasPet) {
+    ui.petCharacter.classList.remove("dragging");
+  }
 }
 
 function resetPetPosition() {
