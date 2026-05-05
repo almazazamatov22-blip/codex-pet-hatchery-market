@@ -1,4 +1,4 @@
-const STORAGE_KEY = "pet_arena_rovio_v3";
+const STORAGE_KEY = "pet_arena_rovio_v4";
 const MANIFEST_PATH = "./data/pets-manifest.json";
 const GRID_COLS = 8;
 const GRID_ROWS = 9;
@@ -26,10 +26,12 @@ const ui = {
     acc[tab] = document.getElementById(`panel-${tab}`);
     return acc;
   }, {}),
+  hatchBtn: document.getElementById("hatch-btn"),
+  hatchBtnPanel: document.getElementById("hatch-btn-panel"),
+  gotoMarketBtn: document.getElementById("goto-market-btn"),
   coinsValue: document.getElementById("coins-value"),
   petsValue: document.getElementById("pets-value"),
   manifestTotal: document.getElementById("manifest-total"),
-  hatchBtn: document.getElementById("hatch-btn"),
   activePetLabel: document.getElementById("active-pet-label"),
   animationChipList: document.getElementById("animation-chip-list"),
   collectionGrid: document.getElementById("collection-grid"),
@@ -64,10 +66,10 @@ let selectedAnimStateId = "idle";
 let bubbleTimer = null;
 
 const petRuntime = {
-  x: 200,
-  y: 200,
+  x: 190,
+  y: 240,
   targetX: 380,
-  targetY: 200,
+  targetY: 260,
   dragging: false,
   dragDx: 0,
   dragDy: 0
@@ -78,7 +80,7 @@ const previewPlayer = new SpritePlayer(ui.animPreviewCanvas, 192, 208);
 
 init().catch((error) => {
   console.error(error);
-  say("Не удалось инициализировать данные питомцев.");
+  say("Failed to initialize pet data.");
 });
 
 async function init() {
@@ -107,7 +109,7 @@ function loadState() {
 
 function initialState() {
   return {
-    coins: 1100,
+    coins: 1200,
     starterClaimed: false,
     nextPetId: 1,
     pets: [],
@@ -125,14 +127,18 @@ async function loadManifest() {
 
   try {
     const localRes = await fetch(MANIFEST_PATH, { cache: "no-store" });
-    if (localRes.ok) data = await localRes.json();
+    if (localRes.ok) {
+      data = await localRes.json();
+    }
   } catch {
     data = null;
   }
 
   if (!data) {
     const remoteRes = await fetch("https://petdex.crafter.run/api/manifest", { cache: "no-store" });
-    if (!remoteRes.ok) throw new Error(`Manifest error: ${remoteRes.status}`);
+    if (!remoteRes.ok) {
+      throw new Error(`Manifest error: ${remoteRes.status}`);
+    }
     data = await remoteRes.json();
   }
 
@@ -154,16 +160,17 @@ async function loadManifest() {
 }
 
 function normalizeStateAfterManifest() {
-  if (typeof state.coins !== "number") state.coins = 1100;
+  if (typeof state.coins !== "number") state.coins = 1200;
   if (typeof state.nextPetId !== "number" || state.nextPetId < 1) state.nextPetId = 1;
   if (!Array.isArray(state.pets)) state.pets = [];
   if (!Array.isArray(state.marketOffers)) state.marketOffers = [];
 
   state.pets = state.pets.filter((pet) => manifestBySlug.has(pet.slug));
+  state.marketOffers = state.marketOffers.filter((offer) => manifestBySlug.has(offer.slug));
 
   if (state.pets.length > 0) {
     const maxId = Math.max(...state.pets.map((pet) => pet.id || 0), 0);
-    if (maxId + 1 > state.nextPetId) state.nextPetId = maxId + 1;
+    state.nextPetId = Math.max(state.nextPetId, maxId + 1);
   }
 
   if (typeof state.starterClaimed !== "boolean") {
@@ -177,7 +184,6 @@ function normalizeStateAfterManifest() {
     state.activePetId = state.pets[0].id;
   }
 
-  state.marketOffers = state.marketOffers.filter((offer) => manifestBySlug.has(offer.slug));
   refillMarketOffers();
 
   if (!selectedAnimPetId) {
@@ -190,20 +196,33 @@ function normalizeStateAfterManifest() {
 function bindTabs() {
   ui.tabs.forEach((btn) => {
     btn.addEventListener("click", () => {
-      setActiveTab(btn.dataset.tab);
+      const tabId = btn.dataset.tab;
+      if (TAB_IDS.includes(tabId)) {
+        setActiveTab(tabId);
+      }
     });
   });
 }
 
 function setActiveTab(tabId) {
-  ui.tabs.forEach((btn) => btn.classList.toggle("active", btn.dataset.tab === tabId));
+  ui.tabs.forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === tabId);
+  });
   TAB_IDS.forEach((id) => {
-    ui.panels[id].classList.toggle("active", id === tabId);
+    const panel = ui.panels[id];
+    if (!panel) return;
+    panel.classList.toggle("active", id === tabId);
   });
 }
 
 function bindCoreActions() {
-  ui.hatchBtn.addEventListener("click", hatchStarterPet);
+  if (ui.hatchBtn) ui.hatchBtn.addEventListener("click", hatchStarterPet);
+  if (ui.hatchBtnPanel) ui.hatchBtnPanel.addEventListener("click", hatchStarterPet);
+  if (ui.gotoMarketBtn) {
+    ui.gotoMarketBtn.addEventListener("click", () => {
+      setActiveTab("market");
+    });
+  }
 
   ui.atlasSearch.addEventListener("input", () => {
     atlasVisible = ATLAS_PAGE_SIZE;
@@ -224,7 +243,7 @@ function bindCoreActions() {
 function bindPetDrag() {
   ui.petCharacter.addEventListener("pointerdown", (event) => {
     if (!activePet()) {
-      say("Сначала вылупи стартовое яйцо.");
+      say("Hatch the starter egg first.");
       return;
     }
     petRuntime.dragging = true;
@@ -233,7 +252,7 @@ function bindPetDrag() {
     ui.petCharacter.classList.add("dragging");
     ui.petCharacter.setPointerCapture(event.pointerId);
     roamingPlayer.setAnimation("jumping");
-    say("Пойман. Перемещай по экрану.");
+    say("Pet grabbed.");
   });
 
   ui.petCharacter.addEventListener("pointermove", (event) => {
@@ -250,7 +269,7 @@ function bindPetDrag() {
     roamingPlayer.setAnimation("idle");
     petRuntime.targetX = Math.random() * maxPetX();
     petRuntime.targetY = Math.random() * maxPetY();
-    say("Маршрут обновлён.");
+    say("Pet released.");
   };
 
   ui.petCharacter.addEventListener("pointerup", stopDrag);
@@ -269,7 +288,7 @@ function bindWindowReactions() {
 
 function renderAll() {
   renderStats();
-  renderHatchButton();
+  renderHatchButtons();
   renderCollection();
   renderAtlas();
   renderAnimationPanel();
@@ -284,30 +303,36 @@ function renderStats() {
 
   const pet = activePet();
   ui.activePetLabel.textContent = pet
-    ? `Активный питомец: ${pet.displayName} ${pet.serial}`
-    : "Активный питомец: —";
+    ? `Active pet: ${pet.displayName} ${pet.serial}`
+    : "Active pet: -";
 }
 
-function renderHatchButton() {
-  ui.hatchBtn.disabled = state.starterClaimed;
-  ui.hatchBtn.textContent = state.starterClaimed
-    ? "Стартовое яйцо уже использовано"
-    : "Вылупить стартовое яйцо";
+function renderHatchButtons() {
+  const disabled = state.starterClaimed;
+  const text = disabled ? "Starter Egg Already Used" : "Hatch Starter Egg";
+  if (ui.hatchBtn) {
+    ui.hatchBtn.disabled = disabled;
+    ui.hatchBtn.textContent = text;
+  }
+  if (ui.hatchBtnPanel) {
+    ui.hatchBtnPanel.disabled = disabled;
+    ui.hatchBtnPanel.textContent = text;
+  }
 }
 
 function renderAnimationChips() {
-  ui.animationChipList.innerHTML = ANIMATION_STATES
-    .map((item) => `<span class="chip">Row ${item.row}: ${item.label} (${item.frames})</span>`)
-    .join("");
+  ui.animationChipList.innerHTML = ANIMATION_STATES.map(
+    (item) => `<span class="chip">Row ${item.row}: ${item.label} (${item.frames})</span>`
+  ).join("");
 }
 
 function hatchStarterPet() {
   if (state.starterClaimed) {
-    say("Стартовое яйцо уже вылуплено.");
+    say("Starter egg already used.");
     return;
   }
   if (manifest.length === 0) {
-    say("Каталог питомцев не загружен.");
+    say("Manifest is not loaded yet.");
     return;
   }
 
@@ -319,7 +344,7 @@ function hatchStarterPet() {
   selectedAnimPetId = newborn.id;
   saveState();
   renderAll();
-  say(`Вылупился ${newborn.displayName} ${newborn.serial}`);
+  say(`Hatched ${newborn.displayName} ${newborn.serial}`);
 }
 
 function createOwnedPet(entry) {
@@ -374,40 +399,42 @@ function renderCollection() {
   if (state.pets.length === 0) {
     ui.collectionGrid.innerHTML = `
       <article class="card">
-        <h3>Коллекция пуста</h3>
-        <p>Перейди в инкубатор и вылупи первое яйцо.</p>
+        <h3>No Pets Yet</h3>
+        <p>Use your starter egg to get your first pet.</p>
       </article>
     `;
     return;
   }
 
-  ui.collectionGrid.innerHTML = state.pets
-    .map((pet) => {
-      const active = pet.id === state.activePetId;
-      return `
-        <article class="card">
-          <div class="pet-head">
-            <div>
-              <h3>${escapeHtml(pet.displayName)} ${pet.serial}</h3>
-              <p>${escapeHtml(pet.slug)}</p>
-            </div>
-            <div class="sprite-thumb">
-              <canvas width="192" height="208" class="thumb-canvas" data-sprite="${escapeHtml(pet.spritesheetUrl)}"></canvas>
-            </div>
+  ui.collectionGrid.innerHTML = state.pets.map((pet) => {
+    const isActive = pet.id === state.activePetId;
+    return `
+      <article class="card">
+        <div class="pet-head">
+          <div>
+            <h3>${escapeHtml(pet.displayName)} ${pet.serial}</h3>
+            <p>${escapeHtml(pet.slug)}</p>
           </div>
-          <div class="pet-meta">
-            <span class="badge">${escapeHtml(pet.kind)}</span>
-            <span class="badge">${escapeHtml(pet.rarity)}</span>
-            <span class="badge">${active ? "active" : "standby"}</span>
+          <div class="sprite-thumb">
+            <canvas width="192" height="208" class="thumb-canvas" data-sprite="${escapeHtml(pet.spritesheetUrl)}"></canvas>
           </div>
-          <div class="collection-actions">
-            <button class="select-btn" data-select-pet="${pet.id}" ${active ? "disabled" : ""}>${active ? "Активен" : "Сделать активным"}</button>
-            <button class="secondary-btn" data-preview-pet="${pet.id}">Открыть анимации</button>
-          </div>
-        </article>
-      `;
-    })
-    .join("");
+        </div>
+        <div class="pet-meta">
+          <span class="badge">${escapeHtml(pet.kind)}</span>
+          <span class="badge">${escapeHtml(pet.rarity)}</span>
+          <span class="badge">${isActive ? "active" : "standby"}</span>
+        </div>
+        <div class="collection-actions">
+          <button type="button" class="select-btn" data-select-pet="${pet.id}" ${isActive ? "disabled" : ""}>
+            ${isActive ? "Active" : "Set Active"}
+          </button>
+          <button type="button" class="secondary-btn" data-preview-pet="${pet.id}">
+            View Animations
+          </button>
+        </div>
+      </article>
+    `;
+  }).join("");
 
   ui.collectionGrid.querySelectorAll("button[data-select-pet]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -417,7 +444,7 @@ function renderCollection() {
       state.activePetId = id;
       saveState();
       renderAll();
-      say(`Активирован ${pet.displayName} ${pet.serial}`);
+      say(`Active: ${pet.displayName} ${pet.serial}`);
     });
   });
 
@@ -445,34 +472,32 @@ function renderAtlas() {
   });
 
   const visible = atlasFiltered.slice(0, atlasVisible);
-  ui.atlasCount.textContent = `Показано ${visible.length} из ${atlasFiltered.length}`;
+  ui.atlasCount.textContent = `Showing ${visible.length} of ${atlasFiltered.length}`;
 
-  ui.atlasGrid.innerHTML = visible
-    .map((pet) => {
-      const price = buyPriceForEntry(pet);
-      return `
-        <article class="card">
-          <div class="pet-head">
-            <div>
-              <h3>${escapeHtml(pet.displayName)}</h3>
-              <p>${escapeHtml(pet.slug)}</p>
-            </div>
-            <div class="sprite-thumb">
-              <canvas width="192" height="208" class="thumb-canvas" data-sprite="${escapeHtml(pet.spritesheetUrl)}"></canvas>
-            </div>
+  ui.atlasGrid.innerHTML = visible.map((pet) => {
+    const price = buyPriceForEntry(pet);
+    return `
+      <article class="card">
+        <div class="pet-head">
+          <div>
+            <h3>${escapeHtml(pet.displayName)}</h3>
+            <p>${escapeHtml(pet.slug)}</p>
           </div>
-          <div class="pet-meta">
-            <span class="badge">${escapeHtml(pet.kind)}</span>
-            <span class="badge">by ${escapeHtml(pet.submittedBy)}</span>
+          <div class="sprite-thumb">
+            <canvas width="192" height="208" class="thumb-canvas" data-sprite="${escapeHtml(pet.spritesheetUrl)}"></canvas>
           </div>
-          <div class="atlas-card-actions">
-            <span class="price">${price} монет</span>
-            <button class="buy-btn" data-buy-slug="${escapeHtml(pet.slug)}">Купить</button>
-          </div>
-        </article>
-      `;
-    })
-    .join("");
+        </div>
+        <div class="pet-meta">
+          <span class="badge">${escapeHtml(pet.kind)}</span>
+          <span class="badge">by ${escapeHtml(pet.submittedBy)}</span>
+        </div>
+        <div class="atlas-card-actions">
+          <span class="price">${price} coins</span>
+          <button type="button" class="buy-btn" data-buy-slug="${escapeHtml(pet.slug)}">Buy</button>
+        </div>
+      </article>
+    `;
+  }).join("");
 
   ui.atlasGrid.querySelectorAll("button[data-buy-slug]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -495,7 +520,7 @@ function buyPetFromAtlas(slug) {
   if (!entry) return;
   const price = buyPriceForEntry(entry);
   if (state.coins < price) {
-    say("Недостаточно монет.");
+    say("Not enough coins.");
     return;
   }
 
@@ -506,14 +531,14 @@ function buyPetFromAtlas(slug) {
   selectedAnimPetId = pet.id;
   saveState();
   renderAll();
-  say(`Куплен ${pet.displayName} ${pet.serial}`);
+  say(`Bought ${pet.displayName} ${pet.serial}`);
 }
 
 function renderAnimationPanel() {
   const pet = petById(selectedAnimPetId) || activePet();
   if (!pet) {
-    ui.animPetTitle.textContent = "Нет питомца";
-    ui.animPetMeta.textContent = "Сначала вылупи яйцо или купи питомца.";
+    ui.animPetTitle.textContent = "No pet selected";
+    ui.animPetMeta.textContent = "Hatch or buy a pet first.";
     ui.stateButtons.innerHTML = "";
     ui.animStateGrid.innerHTML = "";
     previewPlayer.clear();
@@ -527,12 +552,9 @@ function renderAnimationPanel() {
   ui.animPetTitle.textContent = `${pet.displayName} ${pet.serial}`;
   ui.animPetMeta.textContent = `${pet.slug} • ${pet.kind} • ${pet.rarity}`;
 
-  ui.stateButtons.innerHTML = ANIMATION_STATES
-    .map(
-      (item) =>
-        `<button data-state="${item.id}" class="${item.id === activeState.id ? "active" : ""}">${item.label}</button>`
-    )
-    .join("");
+  ui.stateButtons.innerHTML = ANIMATION_STATES.map(
+    (item) => `<button type="button" data-state="${item.id}" class="${item.id === activeState.id ? "active" : ""}">${item.label}</button>`
+  ).join("");
 
   ui.stateButtons.querySelectorAll("button[data-state]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -545,16 +567,14 @@ function renderAnimationPanel() {
   previewPlayer.setAnimation(activeState.id);
   ui.animStateLabel.textContent = activeState.label;
 
-  ui.animStateGrid.innerHTML = ANIMATION_STATES
-    .map(
-      (item) => `
-        <article class="anim-mini">
-          <canvas width="192" height="208" data-mini-sprite="${escapeHtml(pet.spritesheetUrl)}" data-mini-state="${item.id}"></canvas>
-          <p>${item.label} • row ${item.row} • ${item.frames} frames</p>
-        </article>
-      `
-    )
-    .join("");
+  ui.animStateGrid.innerHTML = ANIMATION_STATES.map(
+    (item) => `
+      <article class="anim-mini">
+        <canvas width="192" height="208" data-mini-sprite="${escapeHtml(pet.spritesheetUrl)}" data-mini-state="${item.id}"></canvas>
+        <p>${item.label} • row ${item.row} • ${item.frames} frames</p>
+      </article>
+    `
+  ).join("");
 
   hydrateMiniAnimators();
 }
@@ -562,72 +582,66 @@ function renderAnimationPanel() {
 function renderMarket() {
   refillMarketOffers();
 
-  ui.marketBuyList.innerHTML = state.marketOffers
-    .map((offer) => {
-      const entry = manifestBySlug.get(offer.slug);
-      if (!entry) return "";
-      return `
-        <article class="card">
-          <div class="pet-head">
-            <div>
-              <h3>${escapeHtml(entry.displayName)}</h3>
-              <p>${escapeHtml(entry.slug)}</p>
-            </div>
-            <div class="sprite-thumb">
-              <canvas width="192" height="208" class="thumb-canvas" data-sprite="${escapeHtml(entry.spritesheetUrl)}"></canvas>
-            </div>
-          </div>
-          <div class="pet-meta">
-            <span class="badge">${escapeHtml(entry.kind)}</span>
-            <span class="badge">offer</span>
-          </div>
-          <div class="market-actions">
-            <span class="price">${offer.price} монет</span>
-            <button class="buy-btn" data-market-buy="${escapeHtml(offer.offerId)}">Купить</button>
-          </div>
-        </article>
-      `;
-    })
-    .join("");
-
-  ui.marketSellList.innerHTML = state.pets.length
-    ? state.pets
-        .map((pet) => {
-          const entry = manifestBySlug.get(pet.slug);
-          if (!entry) return "";
-          const price = Math.round(basePrice(entry, pet.rarity) * 0.82);
-          const mustKeep = state.pets.length === 1 && pet.id === state.activePetId;
-          return `
-            <article class="card">
-              <div class="pet-head">
-                <div>
-                  <h3>${escapeHtml(pet.displayName)} ${pet.serial}</h3>
-                  <p>${escapeHtml(pet.slug)}</p>
-                </div>
-                <div class="sprite-thumb">
-                  <canvas width="192" height="208" class="thumb-canvas" data-sprite="${escapeHtml(pet.spritesheetUrl)}"></canvas>
-                </div>
-              </div>
-              <div class="pet-meta">
-                <span class="badge">${escapeHtml(pet.rarity)}</span>
-                <span class="badge">${escapeHtml(pet.kind)}</span>
-              </div>
-              <div class="market-actions">
-                <span class="price">${price} монет</span>
-                <button class="sell-btn" data-market-sell="${pet.id}" ${mustKeep ? "disabled" : ""}>
-                  ${mustKeep ? "Нельзя продать последнего активного" : "Продать"}
-                </button>
-              </div>
-            </article>
-          `;
-        })
-        .join("")
-    : `
+  ui.marketBuyList.innerHTML = state.marketOffers.map((offer) => {
+    const entry = manifestBySlug.get(offer.slug);
+    if (!entry) return "";
+    return `
       <article class="card">
-        <h3>Пока нечего продавать</h3>
-        <p>Сначала вылупи или купи питомца.</p>
+        <div class="pet-head">
+          <div>
+            <h3>${escapeHtml(entry.displayName)}</h3>
+            <p>${escapeHtml(entry.slug)}</p>
+          </div>
+          <div class="sprite-thumb">
+            <canvas width="192" height="208" class="thumb-canvas" data-sprite="${escapeHtml(entry.spritesheetUrl)}"></canvas>
+          </div>
+        </div>
+        <div class="pet-meta">
+          <span class="badge">${escapeHtml(entry.kind)}</span>
+          <span class="badge">offer</span>
+        </div>
+        <div class="market-actions">
+          <span class="price">${offer.price} coins</span>
+          <button type="button" class="buy-btn" data-market-buy="${escapeHtml(offer.offerId)}">Buy</button>
+        </div>
       </article>
     `;
+  }).join("");
+
+  ui.marketSellList.innerHTML = state.pets.length ? state.pets.map((pet) => {
+    const entry = manifestBySlug.get(pet.slug);
+    if (!entry) return "";
+    const price = Math.round(basePrice(entry, pet.rarity) * 0.82);
+    const mustKeep = state.pets.length === 1 && pet.id === state.activePetId;
+    return `
+      <article class="card">
+        <div class="pet-head">
+          <div>
+            <h3>${escapeHtml(pet.displayName)} ${pet.serial}</h3>
+            <p>${escapeHtml(pet.slug)}</p>
+          </div>
+          <div class="sprite-thumb">
+            <canvas width="192" height="208" class="thumb-canvas" data-sprite="${escapeHtml(pet.spritesheetUrl)}"></canvas>
+          </div>
+        </div>
+        <div class="pet-meta">
+          <span class="badge">${escapeHtml(pet.rarity)}</span>
+          <span class="badge">${escapeHtml(pet.kind)}</span>
+        </div>
+        <div class="market-actions">
+          <span class="price">${price} coins</span>
+          <button type="button" class="sell-btn" data-market-sell="${pet.id}" ${mustKeep ? "disabled" : ""}>
+            ${mustKeep ? "Cannot sell last active pet" : "Sell"}
+          </button>
+        </div>
+      </article>
+    `;
+  }).join("") : `
+    <article class="card">
+      <h3>No pets to sell</h3>
+      <p>Hatch or buy pets first.</p>
+    </article>
+  `;
 
   ui.marketBuyList.querySelectorAll("button[data-market-buy]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -666,7 +680,7 @@ function buyFromMarketOffer(offerId) {
   if (!entry) return;
 
   if (state.coins < offer.price) {
-    say("Недостаточно монет.");
+    say("Not enough coins.");
     return;
   }
 
@@ -677,7 +691,7 @@ function buyFromMarketOffer(offerId) {
   refillMarketOffers();
   saveState();
   renderAll();
-  say(`Куплен ${pet.displayName} ${pet.serial}`);
+  say(`Bought ${pet.displayName} ${pet.serial}`);
 }
 
 function sellOwnedPet(petId) {
@@ -689,22 +703,24 @@ function sellOwnedPet(petId) {
   if (!entry) return;
 
   if (state.pets.length === 1 && state.activePetId === pet.id) {
-    say("Нельзя продать последнего активного питомца.");
+    say("Cannot sell last active pet.");
     return;
   }
 
   const price = Math.round(basePrice(entry, pet.rarity) * 0.82);
   state.coins += price;
   state.pets.splice(idx, 1);
+
   if (state.activePetId === pet.id) {
     state.activePetId = state.pets[0]?.id || null;
   }
   if (selectedAnimPetId === pet.id) {
     selectedAnimPetId = state.activePetId || state.pets[0]?.id || null;
   }
+
   saveState();
   renderAll();
-  say(`Продан ${pet.displayName} ${pet.serial}`);
+  say(`Sold ${pet.displayName} ${pet.serial}`);
 }
 
 function applyRoamingSprite() {
@@ -717,13 +733,9 @@ function applyRoamingSprite() {
   roamingPlayer.setAnimation("idle");
 }
 
-function initRoamingPet() {
-  syncPetPosition();
-}
-
 function resetPetPosition() {
-  petRuntime.x = clamp(window.innerWidth * 0.68, 0, maxPetX());
-  petRuntime.y = clamp(window.innerHeight * 0.4, 0, maxPetY());
+  petRuntime.x = clamp(window.innerWidth * 0.7, 0, maxPetX());
+  petRuntime.y = clamp(window.innerHeight * 0.45, 0, maxPetY());
   petRuntime.targetX = Math.random() * maxPetX();
   petRuntime.targetY = Math.random() * maxPetY();
   syncPetPosition();
@@ -758,8 +770,10 @@ function runRoamingLoop() {
       petRuntime.y = clamp(petRuntime.y, 0, maxPetY());
       syncPetPosition();
     }
+
     requestAnimationFrame(tick);
   };
+
   requestAnimationFrame(tick);
 }
 
@@ -833,6 +847,7 @@ function getImage(url) {
     img.onerror = () => reject(new Error(`image-load-failed: ${url}`));
     img.src = url;
   });
+
   imageCache.set(url, promise);
   return promise;
 }
@@ -942,6 +957,7 @@ class SpritePlayer {
     const cellH = this.image.naturalHeight / GRID_ROWS;
     const sourceX = this.frameIndex * cellW;
     const sourceY = this.animation.row * cellH;
+
     this.ctx.drawImage(
       this.image,
       sourceX,
