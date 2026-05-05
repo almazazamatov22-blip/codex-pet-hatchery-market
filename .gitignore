@@ -1,0 +1,10 @@
+codex-local.exe
+petdex-repo/
+lazyweb-skill/
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+
+# Runtime leftovers
+*.log
